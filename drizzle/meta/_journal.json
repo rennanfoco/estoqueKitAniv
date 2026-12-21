@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1797429097321,
+      "tag": "0000_superb_clint_barton",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797430024796,
+      "tag": "0001_groovy_doctor_strange",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797864219724,
+      "tag": "0002_natural_mach_iv",
+      "breakpoints": true
+    }
+  ]
+}
