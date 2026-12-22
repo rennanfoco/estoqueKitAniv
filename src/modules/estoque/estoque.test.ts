@@ -1,86 +1,132 @@
 import { describe, expect, it, beforeEach } from "vitest";
-import { migrate } from "drizzle-orm/better-sqlite3/migrator";
-import { criarDb, schema, type Db } from "@/db";
+import { criarDbDeTeste, primeiro } from "@/db/teste";
+import { schema, type Db } from "@/db";
 import {
-  baixarKit, deficitPorUnidade, entregarKit, liberarPorDesligamento,
-  registrarRemessa, reservarKit, saldoPorUnidade,
+  baixarKits, cancelarReserva, deficitPorUnidade, desfazerEntrega, entregarKit, liberarPorDesligamento,
+  registrarRemessa, reservarEmLote, reservarKit, saldoPorUnidade,
 } from "./index";
 
 let db: Db;
 let sao: number, rec: number;
 
-function colab(idRh: string, unidadeId: number) {
-  return db.insert(schema.colaboradores)
-    .values({ idRh, nome: idRh, dataNascimento: "1990-05-10", unidadeId })
-    .returning({ id: schema.colaboradores.id }).all()[0].id;
+async function colab(idRh: string, unidadeId: number) {
+  const c = await primeiro(
+    db.insert(schema.colaboradores).values({ idRh, nome: idRh, dataNascimento: "1990-05-10", unidadeId }).returning({ id: schema.colaboradores.id }),
+  );
+  return c.id;
 }
 
-beforeEach(() => {
-  db = criarDb(":memory:");
-  migrate(db, { migrationsFolder: "./drizzle" });
-  sao = db.insert(schema.unidades).values({ codigo: "SAO10", nome: "Loja SAO10" }).returning().all()[0].id;
-  rec = db.insert(schema.unidades).values({ codigo: "REC20", nome: "Loja REC20" }).returning().all()[0].id;
-  registrarRemessa(db, { semestre: "2026-S2", dataRecebimento: "2026-07-01", valorUnitarioCentavos: 4890,
+const saldoDe = async (unidadeId: number) => (await saldoPorUnidade(db)).find((s) => s.unidadeId === unidadeId)!;
+
+beforeEach(async () => {
+  db = await criarDbDeTeste();
+  sao = (await primeiro(db.insert(schema.unidades).values({ codigo: "SAO10", nome: "Loja SAO10" }).returning())).id;
+  rec = (await primeiro(db.insert(schema.unidades).values({ codigo: "REC20", nome: "Loja REC20" }).returning())).id;
+  await registrarRemessa(db, { semestre: "2026-S2", dataRecebimento: "2026-07-01", valorUnitarioCentavos: 4890,
     itens: [{ unidadeId: sao, quantidade: 2 }, { unidadeId: rec, quantidade: 1 }] });
 });
 
-const total = (s: ReturnType<typeof saldoPorUnidade>[number]) => s.emEstoque + s.reservado + s.entregue + s.baixado;
+const total = (s: { emEstoque: number; reservado: number; entregue: number; baixado: number }) => s.emEstoque + s.reservado + s.entregue + s.baixado;
 
 describe("estoque de kits", () => {
-  it("desligado tem kit reservado liberado e volta ao estoque", () => {
-    const a = colab("A", sao);
-    reservarKit(db, a, 2026);
-    expect(saldoPorUnidade(db).find((s) => s.unidadeId === sao)!.reservado).toBe(1);
-    liberarPorDesligamento(db, a);
-    const s = saldoPorUnidade(db).find((x) => x.unidadeId === sao)!;
+  it("cancelar reserva devolve o kit, sem contar como desligamento, e permite reservar de novo", async () => {
+    const a = await colab("A", sao);
+    const atr = (await reservarKit(db, a, 2026))!;
+    await cancelarReserva(db, atr, "rh");
+    expect((await saldoDe(sao)).emEstoque).toBe(2);
+    expect((await db.select().from(schema.movimentacoes)).some((m) => m.tipo === "liberacao")).toBe(false);
+    await expect(cancelarReserva(db, atr, "rh")).rejects.toThrow();
+    expect(await reservarKit(db, a, 2026)).not.toBeNull();
+  });
+
+  it("desfazer entrega volta a reservado; se desligado, o kit volta ao estoque", async () => {
+    const a = await colab("A", sao);
+    const atr = (await reservarKit(db, a, 2026))!;
+    await entregarKit(db, atr, "rh");
+    await desfazerEntrega(db, atr, "rh");
+    expect((await saldoDe(sao)).reservado).toBe(1);
+    await expect(desfazerEntrega(db, atr, "rh")).rejects.toThrow();
+    await entregarKit(db, atr, "rh");
+    await db.update(schema.colaboradores).set({ status: "desligado" });
+    await desfazerEntrega(db, atr, "rh");
+    expect((await saldoDe(sao)).emEstoque).toBe(2);
+  });
+
+  it("baixa é tudo ou nada e só atinge kits livres da unidade", async () => {
+    await reservarKit(db, await colab("A", sao), 2026);
+    expect(await baixarKits(db, sao, 2, "dano", "rh")).toBe(false);
+    expect(await baixarKits(db, sao, 1, "  ", "rh")).toBe(false);
+    expect(await baixarKits(db, sao, 1, "dano", "rh")).toBe(true);
+    expect(await saldoDe(sao)).toMatchObject({ reservado: 1, baixado: 1, emEstoque: 0 });
+    expect((await saldoDe(rec)).emEstoque).toBe(1);
+  });
+
+  it("reserva em lote: só o mês, só a própria unidade, sem duplicar", async () => {
+    await colab("A", sao); await colab("B", sao); await colab("C", sao); // 2 kits em SAO
+    await colab("D", rec);
+    expect(await reservarEmLote(db, 6, 2026, "rh")).toEqual({ reservados: 0, semKit: 0 }); // nascidos em maio
+    expect(await reservarEmLote(db, 5, 2026, "rh", rec)).toEqual({ reservados: 1, semKit: 0 });
+    expect(await reservarEmLote(db, 5, 2026, "rh")).toEqual({ reservados: 2, semKit: 1 });
+    expect(await reservarEmLote(db, 5, 2026, "rh")).toEqual({ reservados: 0, semKit: 1 });
+    expect(await saldoDe(sao)).toMatchObject({ reservado: 2, emEstoque: 0 });
+    const atrs = await db.select().from(schema.atribuicoes);
+    expect(new Set(atrs.map((a) => a.kitId)).size).toBe(3);
+  });
+
+  it("desligado tem kit reservado liberado e volta ao estoque", async () => {
+    const a = await colab("A", sao);
+    await reservarKit(db, a, 2026);
+    expect((await saldoDe(sao)).reservado).toBe(1);
+    await liberarPorDesligamento(db, a);
+    const s = await saldoDe(sao);
     expect(s.emEstoque).toBe(2);
     expect(s.reservado).toBe(0);
   });
 
-  it("kit entregue nunca é liberado", () => {
-    const a = colab("A", sao);
-    const atr = reservarKit(db, a, 2026)!;
-    entregarKit(db, atr, "rh");
-    expect(liberarPorDesligamento(db, a)).toEqual([]);
-    expect(saldoPorUnidade(db).find((s) => s.unidadeId === sao)!.entregue).toBe(1);
+  it("kit entregue nunca é liberado", async () => {
+    const a = await colab("A", sao);
+    const atr = (await reservarKit(db, a, 2026))!;
+    await entregarKit(db, atr, "rh");
+    expect(await liberarPorDesligamento(db, a)).toEqual([]);
+    expect((await saldoDe(sao)).entregue).toBe(1);
   });
 
-  it("realoca kit liberado (FIFO) para outro aniversariante da mesma unidade", () => {
-    const a = colab("A", sao), b = colab("B", sao), c = colab("C", sao);
-    reservarKit(db, a, 2026); reservarKit(db, b, 2026);
-    expect(reservarKit(db, c, 2026)).toBeNull(); // acabou
-    liberarPorDesligamento(db, a);
-    expect(reservarKit(db, c, 2026)).not.toBeNull();
+  it("realoca kit liberado (FIFO) para outro aniversariante da mesma unidade", async () => {
+    const a = await colab("A", sao), b = await colab("B", sao), c = await colab("C", sao);
+    await reservarKit(db, a, 2026); await reservarKit(db, b, 2026);
+    expect(await reservarKit(db, c, 2026)).toBeNull(); // acabou
+    await liberarPorDesligamento(db, a);
+    expect(await reservarKit(db, c, 2026)).not.toBeNull();
   });
 
-  it("só usa kit de outra unidade se permitido", () => {
-    const a = colab("A", rec), b = colab("B", rec);
-    reservarKit(db, a, 2026);
-    expect(reservarKit(db, b, 2026)).toBeNull();
-    expect(reservarKit(db, b, 2026, { permitirOutraUnidade: true })).not.toBeNull();
+  it("só usa kit de outra unidade se permitido", async () => {
+    const a = await colab("A", rec), b = await colab("B", rec);
+    await reservarKit(db, a, 2026);
+    expect(await reservarKit(db, b, 2026)).toBeNull();
+    expect(await reservarKit(db, b, 2026, { permitirOutraUnidade: true })).not.toBeNull();
   });
 
-  it("não reserva duas vezes no mesmo ano nem para desligado", () => {
-    const a = colab("A", sao);
-    reservarKit(db, a, 2026);
-    expect(() => reservarKit(db, a, 2026)).toThrow();
-    db.update(schema.colaboradores).set({ status: "desligado" }).run();
-    expect(() => reservarKit(db, a, 2027)).toThrow();
+  it("não reserva duas vezes no mesmo ano nem para desligado", async () => {
+    const a = await colab("A", sao);
+    await reservarKit(db, a, 2026);
+    await expect(reservarKit(db, a, 2026)).rejects.toThrow();
+    await db.update(schema.colaboradores).set({ status: "desligado" });
+    await expect(reservarKit(db, a, 2027)).rejects.toThrow();
   });
 
-  it("déficit conta só aniversariantes do semestre", () => {
-    colab("A", rec);
-    db.update(schema.colaboradores).set({ dataNascimento: "0000-12-05" }).run(); // dezembro = S2
-    expect(deficitPorUnidade(db, 2026, 1)).toEqual([]);
-    expect(deficitPorUnidade(db, 2026, 2).find((x) => x.unidadeId === rec)).toMatchObject({ semKit: 1 });
+  it("déficit conta só aniversariantes do semestre", async () => {
+    await colab("A", rec);
+    await db.update(schema.colaboradores).set({ dataNascimento: "0000-12-05" }); // dezembro = S2
+    expect(await deficitPorUnidade(db, 2026, 1)).toEqual([]);
+    expect((await deficitPorUnidade(db, 2026, 2)).find((x) => x.unidadeId === rec)).toMatchObject({ semKit: 1 });
   });
 
-  it("déficit por unidade e invariante do total", () => {
-    colab("A", rec); colab("B", rec);
-    const d = deficitPorUnidade(db, 2026, 1).find((x) => x.unidadeId === rec)!;
+  it("déficit por unidade e invariante do total", async () => {
+    await colab("A", rec); await colab("B", rec);
+    const d = (await deficitPorUnidade(db, 2026, 1)).find((x) => x.unidadeId === rec)!;
     expect(d).toMatchObject({ semKit: 2, livres: 1, saldo: -1 });
-    baixarKit(db, 1, "perda", "rh");
-    const s = saldoPorUnidade(db);
+    expect(await baixarKits(db, sao, 1, "perda", "rh")).toBe(true);
+    const s = await saldoPorUnidade(db);
     expect(s.reduce((n, x) => n + total(x), 0)).toBe(3);
   });
 });

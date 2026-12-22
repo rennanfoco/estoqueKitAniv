@@ -15,8 +15,8 @@ const normalizar = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g,
  * Casa por código, nome ou alias (sem acento/caixa): "Matriz" == MATRIZ, "Recife" -> REC.
  * Regra do modelo: loja não tem centro de custo; Matriz usa o do alias (Duo, Seminovos) ou o do RH.
  */
-export function criarResolvedorDeUnidades(db: Db, aliases: Record<string, AliasUnidade>) {
-  const todas = db.select().from(unidades).all();
+export async function criarResolvedorDeUnidades(db: Db, aliases: Record<string, AliasUnidade>) {
+  const todas = await db.select().from(unidades);
   const porNome = new Map<string, (typeof todas)[number]>();
   for (const u of todas) {
     porNome.set(normalizar(u.codigo), u);

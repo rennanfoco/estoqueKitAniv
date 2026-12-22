@@ -3,7 +3,7 @@
 Controle de estoque dos kits entregues aos colaboradores no aniversário. Kits sem nome que sobram
 quando alguém é desligado voltam ao estoque e são realocados, evitando nova fabricação.
 
-Next.js (App Router) + TypeScript · SQLite (Drizzle ORM) · Tailwind · Vitest.
+Next.js (App Router) + TypeScript · Turso/libSQL (Drizzle ORM; SQLite em arquivo no desenvolvimento) · Tailwind · Vitest.
 Instalação, deploy e backup: [DEPLOY.md](DEPLOY.md).
 
 ## Comandos
@@ -40,7 +40,7 @@ src/
   proxy.ts        barreira de login (sem cookie -> /login)
 drizzle/          migrations SQL
 scripts/          CLI operacional (seed, backup, sync, admin)
-deploy/windows/   Agendador de Tarefas (app, backup, sync)
+vercel.json        região e cron diário do sync
 ```
 
 Convenções dos módulos:

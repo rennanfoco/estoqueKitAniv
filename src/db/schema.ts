@@ -83,7 +83,7 @@ export const atribuicoes = sqliteTable(
 export const movimentacoes = sqliteTable("movimentacoes", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   tipo: text("tipo", {
-    enum: ["entrada", "reserva", "liberacao", "entrega", "baixa", "transferencia"],
+    enum: ["entrada", "reserva", "liberacao", "entrega", "baixa", "transferencia", "cancelamento", "estorno"],
   }).notNull(),
   kitId: integer("kit_id").references(() => kits.id),
   atribuicaoId: integer("atribuicao_id").references(() => atribuicoes.id),

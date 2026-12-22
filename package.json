@@ -13,12 +13,11 @@
     "backup": "tsx --env-file-if-exists=.env scripts/backup.ts",
     "restore": "tsx --env-file-if-exists=.env scripts/restore.ts",
     "sync": "tsx --env-file-if-exists=.env scripts/sync-cron.ts",
-    "start:prod": "npm run db:migrate && next start",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "better-sqlite3": "^13.2.0",
+    "@libsql/client": "^0.18.0",
     "drizzle-orm": "^0.45.4",
     "next": "16.5.2",
     "react": "19.3.1",
@@ -38,6 +37,7 @@
     "tsx": "^4.23.16",
     "typescript": "^5",
     "vite": "^8.4.4",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "better-sqlite3": "^13.2.0"
   }
 }

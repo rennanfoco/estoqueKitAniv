@@ -12,9 +12,9 @@ export interface NovaRemessa {
 }
 
 /** Entrada de estoque: cria um kit rastreável por unidade/quantidade. Retorna o id da remessa. */
-export function registrarRemessa(db: Db, r: NovaRemessa): number {
-  return db.transaction((tx) => {
-    const [rem] = tx
+export async function registrarRemessa(db: Db, r: NovaRemessa): Promise<number> {
+  return db.transaction(async (tx) => {
+    const [rem] = await tx
       .insert(remessas)
       .values({
         semestre: r.semestre,
@@ -22,13 +22,18 @@ export function registrarRemessa(db: Db, r: NovaRemessa): number {
         valorUnitarioCentavos: r.valorUnitarioCentavos ?? 0,
         observacao: r.observacao,
       })
-      .returning({ id: remessas.id })
-      .all();
-    for (const item of r.itens) {
-      for (let i = 0; i < item.quantidade; i++) {
-        const [kit] = tx.insert(kits).values({ remessaId: rem.id, unidadeId: item.unidadeId }).returning({ id: kits.id }).all();
-        registrarMovimentacao(tx, { tipo: "entrada", kitId: kit.id, usuario: r.usuario, detalhe: r.semestre });
-      }
+      .returning({ id: remessas.id });
+
+    // em lotes: uma ida ao banco por 100 kits, e não uma por kit
+    const novos = r.itens.flatMap((item) =>
+      Array.from({ length: item.quantidade }, () => ({ remessaId: rem.id, unidadeId: item.unidadeId })),
+    );
+    for (let i = 0; i < novos.length; i += 100) {
+      const criados = await tx.insert(kits).values(novos.slice(i, i + 100)).returning({ id: kits.id });
+      await registrarMovimentacao(
+        tx,
+        criados.map((k) => ({ tipo: "entrada" as const, kitId: k.id, usuario: r.usuario, detalhe: r.semestre })),
+      );
     }
     return rem.id;
   });

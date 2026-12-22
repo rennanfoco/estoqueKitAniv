@@ -1,3 +1,4 @@
+import { hojeIso } from "@/shared/format";
 import { z } from "zod";
 import type { RhColaborador } from "./types";
 
@@ -62,7 +63,7 @@ export function mapearColaborador(
   const nascimento = normalizarData(pegar(raw, map.nascimento)) ?? aniversarioSemAno(pegar(raw, map.aniversario));
   if (idRh == null || !nome || !nascimento) return null;
   const desligamento = normalizarData(pegar(raw, map.desligamento));
-  const hoje = opts.hoje ?? new Date().toISOString().slice(0, 10);
+  const hoje = opts.hoje ?? hojeIso();
   const sit = String(pegar(raw, map.situacao) ?? "").trim().toLowerCase();
   const lista = (opts.situacoesDesligado ?? ["desligado", "demitido", "inativo", "rescindido"]).map((s) => s.toLowerCase());
   const desligado = (desligamento != null && desligamento <= hoje) || (sit !== "" && lista.includes(sit));

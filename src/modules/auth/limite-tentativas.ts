@@ -20,22 +20,22 @@ export interface ChaveLogin { tipo: TipoChave; valor: string }
 const idDe = (c: ChaveLogin) => `${c.tipo}:${c.valor}`;
 
 /** Segundos restantes de bloqueio (0 = liberado). Considera o maior entre as chaves. */
-export function segundosBloqueado(db: Db, chaves: ChaveLogin[], agora = Date.now()): number {
+export async function segundosBloqueado(db: Db, chaves: ChaveLogin[], agora = Date.now()): Promise<number> {
   let maior = 0;
   for (const c of chaves) {
-    const [r] = db.select().from(tentativasLogin).where(eq(tentativasLogin.chave, idDe(c))).all();
+    const [r] = await db.select().from(tentativasLogin).where(eq(tentativasLogin.chave, idDe(c)));
     if (r?.bloqueadoAte) maior = Math.max(maior, Math.ceil((Date.parse(r.bloqueadoAte) - agora) / 1000));
   }
   return Math.max(0, maior);
 }
 
 /** Registra uma falha em cada chave; ao atingir o limite dentro da janela, bloqueia. */
-export function registrarFalha(db: Db, chaves: ChaveLogin[], agora = Date.now()): void {
-  db.transaction((tx) => {
+export async function registrarFalha(db: Db, chaves: ChaveLogin[], agora = Date.now()): Promise<void> {
+  await db.transaction(async (tx) => {
     for (const c of chaves) {
       const lim = LIMITES[c.tipo];
       const id = idDe(c);
-      const [r] = tx.select().from(tentativasLogin).where(eq(tentativasLogin.chave, id)).all();
+      const [r] = await tx.select().from(tentativasLogin).where(eq(tentativasLogin.chave, id));
       const janelaVencida = !r || agora - Date.parse(r.janelaInicio) > lim.janelaMs;
       const falhas = janelaVencida ? 1 : r.falhas + 1;
       const bloquear = falhas >= lim.maxFalhas;
@@ -47,14 +47,14 @@ export function registrarFalha(db: Db, chaves: ChaveLogin[], agora = Date.now())
           ? new Date(agora + lim.bloqueioMs).toISOString()
           : r?.bloqueadoAte && Date.parse(r.bloqueadoAte) > agora ? r.bloqueadoAte : null,
       };
-      tx.insert(tentativasLogin).values({ chave: id, ...dados }).onConflictDoUpdate({ target: tentativasLogin.chave, set: dados }).run();
+      await tx.insert(tentativasLogin).values({ chave: id, ...dados }).onConflictDoUpdate({ target: tentativasLogin.chave, set: dados });
     }
     // limpeza oportunista: chaves antigas e sem bloqueio vigente (evita crescer com e-mails aleatórios)
-    tx.delete(tentativasLogin).where(lt(tentativasLogin.janelaInicio, new Date(agora - 24 * 3600_000).toISOString())).run();
+    await tx.delete(tentativasLogin).where(lt(tentativasLogin.janelaInicio, new Date(agora - 24 * 3600_000).toISOString()));
   });
 }
 
 /** Login bem-sucedido: zera o contador da conta (o do IP continua valendo). */
-export function limparFalhas(db: Db, chave: ChaveLogin): void {
-  db.delete(tentativasLogin).where(eq(tentativasLogin.chave, idDe(chave))).run();
+export async function limparFalhas(db: Db, chave: ChaveLogin): Promise<void> {
+  await db.delete(tentativasLogin).where(eq(tentativasLogin.chave, idDe(chave)));
 }

@@ -18,9 +18,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Link href="/aniversariantes">Aniversariantes</Link>
             <Link href="/estoque">Estoque</Link>
             <Link href="/relatorios">Relatórios</Link>
-            {u.papel === "admin" && (<><Link href="/sync">Sincronização RH</Link><Link href="/usuarios">Usuários</Link></>)}
+            {u.papel === "admin" && (<><Link href="/sync">Sincronização RH</Link><Link href="/usuarios">Usuários</Link><Link href="/unidades">Unidades</Link></>)}
             <form action={sair} className="ml-auto flex items-center gap-2 font-normal">
-              <span className="text-gray-500">{u.nome} ({u.papel})</span><button className="underline">Sair</button>
+              <Link href="/conta" className="text-gray-500 underline" title="Minha conta / trocar senha">{u.nome} ({u.papel})</Link><button className="underline">Sair</button>
             </form>
           </>)}
         </nav>

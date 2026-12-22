@@ -2,7 +2,7 @@ import { getDb } from "@/db";
 import { exigirUsuario } from "@/modules/auth/sessao";
 import { economiaDesligamentos, rateioPorCentroDeCusto, resumoPorRemessa } from "@/modules/relatorios/queries";
 import { TIPOS_EXPORTACAO, type TipoExportacao } from "@/modules/relatorios/exportacao";
-import { brl } from "@/shared/format";
+import { brl, hojeSp } from "@/shared/format";
 import { Cartao } from "@/shared/ui/cartao";
 import { Secao, Titulo } from "@/shared/ui/secao";
 import { Celula1, Tabela } from "@/shared/ui/tabela";
@@ -19,8 +19,8 @@ const ROTULO_EXPORTACAO: Record<TipoExportacao, string> = {
 export default async function Relatorios() {
   await exigirUsuario();
   const db = getDb();
-  const ano = new Date().getFullYear();
-  const eco = economiaDesligamentos(db);
+  const ano = hojeSp().ano;
+  const [eco, semestres, rateio] = await Promise.all([economiaDesligamentos(db), resumoPorRemessa(db), rateioPorCentroDeCusto(db, ano)]);
 
   return (
     <div className="space-y-8">
@@ -41,7 +41,7 @@ export default async function Relatorios() {
 
       <Secao titulo="Por semestre">
         <Tabela cabecalho={["Semestre", "Recebidos", "Em estoque", "Reservados", "Entregues", "Baixados"]}>
-          {resumoPorRemessa(db).map((r) => (
+          {semestres.map((r) => (
             <tr key={r.semestre} className="border-t">
               <Celula1>{r.semestre}</Celula1><td>{r.recebidos}</td><td>{r.emEstoque}</td><td>{r.reservados}</td><td>{r.entregues}</td><td>{r.baixados}</td>
             </tr>
@@ -51,7 +51,7 @@ export default async function Relatorios() {
 
       <Secao titulo={`Rateio de ${ano} por centro de custo / loja`}>
         <Tabela cabecalho={["Centro de custo / Loja", "Kits entregues", "Custo"]} vazio="Nenhuma entrega registrada.">
-          {rateioPorCentroDeCusto(db, ano).map((l) => (
+          {rateio.map((l) => (
             <tr key={l.centroDeCusto} className="border-t">
               <Celula1>{l.centroDeCusto}</Celula1><td>{l.total}</td><td>{brl(l.valorCentavos)}</td>
             </tr>

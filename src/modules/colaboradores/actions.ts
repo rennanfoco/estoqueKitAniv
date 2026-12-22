@@ -6,12 +6,12 @@ import { desligarColaborador, importarColaboradoresCsv } from "./service";
 
 export async function desligar(fd: FormData) {
   const u = await exigirAdmin();
-  desligarColaborador(getDb(), Number(fd.get("colaboradorId")), u.email);
+  await desligarColaborador(getDb(), Number(fd.get("colaboradorId")), u.email);
   revalidatePath("/", "layout");
 }
 
 export async function importarColaboradores(fd: FormData) {
   await exigirAdmin();
-  importarColaboradoresCsv(getDb(), String(fd.get("csv") ?? ""));
+  await importarColaboradoresCsv(getDb(), String(fd.get("csv") ?? ""));
   revalidatePath("/", "layout");
 }

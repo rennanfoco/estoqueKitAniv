@@ -11,7 +11,7 @@ export type Usuario = typeof schema.usuarios.$inferSelect;
 export async function usuarioAtual(): Promise<Usuario | null> {
   const id = lerToken((await cookies()).get(COOKIE)?.value);
   if (!id) return null;
-  const [u] = getDb().select().from(schema.usuarios).where(eq(schema.usuarios.id, id)).all();
+  const [u] = await getDb().select().from(schema.usuarios).where(eq(schema.usuarios.id, id));
   return u?.ativo ? u : null;
 }
 

@@ -1,5 +1,5 @@
 import { mkdirSync } from "node:fs";
-import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { migrarDb } from "@/db/migrar";
 import { criarDb, schema } from "@/db";
 import { registrarRemessa } from "@/modules/estoque";
 
@@ -17,21 +17,25 @@ const DADOS: [codigo: string, nome: string, tipo: "matriz" | "loja" | "outro", q
   ["CGR", "Loja CGR", "loja", 0], // sem kits na remessa atual
 ];
 
-mkdirSync("data", { recursive: true });
-const db = criarDb();
-migrate(db, { migrationsFolder: "./drizzle" });
+async function main() {
+  mkdirSync("data", { recursive: true });
+  const db = criarDb();
+  await migrarDb(db);
 
-if (db.select().from(schema.remessas).all().length) {
-  console.log("Banco já populado; nada a fazer.");
-  process.exit(0);
+  if ((await db.select().from(schema.remessas)).length) {
+    console.log("Banco já populado; nada a fazer.");
+    return;
+  }
+  const semestre = process.argv[2] ?? "2027-S1";
+  const itens: { unidadeId: number; quantidade: number }[] = [];
+  for (const [codigo, nome, tipo, quantidade] of DADOS) {
+    const [u] = await db.insert(schema.unidades).values({ codigo, nome, tipo }).returning();
+    itens.push({ unidadeId: u.id, quantidade });
+  }
+  await registrarRemessa(db, {
+    semestre, dataRecebimento: new Date().toISOString().slice(0, 10),
+    valorUnitarioCentavos: 4890, observacao: "Importado da planilha de rateio", itens, usuario: "seed",
+  });
+  console.log(`Remessa ${semestre}: ${itens.reduce((n, i) => n + i.quantidade, 0)} kits em ${itens.length} unidades.`);
 }
-const semestre = process.argv[2] ?? "2027-S1";
-const itens = DADOS.map(([codigo, nome, tipo, quantidade]) => {
-  const [u] = db.insert(schema.unidades).values({ codigo, nome, tipo }).returning().all();
-  return { unidadeId: u.id, quantidade };
-});
-registrarRemessa(db, {
-  semestre, dataRecebimento: new Date().toISOString().slice(0, 10),
-  valorUnitarioCentavos: 4890, observacao: "Importado da planilha de rateio", itens, usuario: "seed",
-});
-console.log(`Remessa ${semestre}: ${itens.reduce((n, i) => n + i.quantidade, 0)} kits em ${itens.length} unidades.`);
+main().catch((e) => { console.error(e); process.exit(1); });

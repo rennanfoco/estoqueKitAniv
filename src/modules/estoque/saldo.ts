@@ -10,7 +10,7 @@ export interface Saldo {
   baixado: number;
 }
 
-export function saldoPorUnidade(db: Db): Saldo[] {
+export function saldoPorUnidade(db: Db): Promise<Saldo[]> {
   return db
     .select({
       unidadeId: kits.unidadeId,
@@ -20,8 +20,7 @@ export function saldoPorUnidade(db: Db): Saldo[] {
       baixado: sql<number>`sum(${kits.status} = 'baixado')`.mapWith(Number),
     })
     .from(kits)
-    .groupBy(kits.unidadeId)
-    .all();
+    .groupBy(kits.unidadeId);
 }
 
 export interface DeficitUnidade {
@@ -41,9 +40,9 @@ const MESES_DO_SEMESTRE: Record<Semestre, [number, number]> = { 1: [1, 6], 2: [7
  * Aniversariantes ativos do semestre sem kit em `ano` vs. kits livres, por unidade.
  * Cada remessa cobre os aniversários de um semestre (≈ metade dos colaboradores), então só eles contam.
  */
-export function deficitPorUnidade(db: Db, ano: number, semestre: Semestre): DeficitUnidade[] {
+export async function deficitPorUnidade(db: Db, ano: number, semestre: Semestre): Promise<DeficitUnidade[]> {
   const [de, ate] = MESES_DO_SEMESTRE[semestre];
-  const semKit = db
+  const semKit = await db
     .select({ unidadeId: colaboradores.unidadeId, n: sql<number>`count(*)`.mapWith(Number) })
     .from(colaboradores)
     .where(
@@ -53,9 +52,8 @@ export function deficitPorUnidade(db: Db, ano: number, semestre: Semestre): Defi
         sql`not exists (select 1 from ${atribuicoes} a where a.colaborador_id = ${colaboradores.id} and a.ano_aniversario = ${ano} and a.status != 'cancelado')`,
       ),
     )
-    .groupBy(colaboradores.unidadeId)
-    .all();
-  const livres = new Map(saldoPorUnidade(db).map((s) => [s.unidadeId, s.emEstoque]));
+    .groupBy(colaboradores.unidadeId);
+  const livres = new Map((await saldoPorUnidade(db)).map((s) => [s.unidadeId, s.emEstoque]));
   return semKit.map((r) => {
     const l = r.unidadeId == null ? 0 : (livres.get(r.unidadeId) ?? 0);
     return { unidadeId: r.unidadeId, semKit: r.n, livres: l, saldo: l - r.n };

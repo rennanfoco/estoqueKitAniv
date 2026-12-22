@@ -5,8 +5,9 @@ import { mkdirSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
 
 import { config } from "@/config/env";
+import { caminhoLocal } from "./local";
 
-const origem = config.dbPath;
+const origem = caminhoLocal();
 const { dir, manter } = config.backup;
 mkdirSync(dir, { recursive: true });
 

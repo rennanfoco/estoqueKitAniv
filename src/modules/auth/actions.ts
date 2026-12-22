@@ -28,16 +28,16 @@ export async function entrar(_: EstadoLogin, fd: FormData): Promise<EstadoLogin>
   const chaves: ChaveLogin[] = [chaveEmail, { tipo: "ip", valor: await ipDoCliente() }];
 
   // bloqueado: nem verifica a senha (não dá para continuar adivinhando)
-  const espera = segundosBloqueado(db, chaves);
+  const espera = await segundosBloqueado(db, chaves);
   if (espera > 0) return { erro: `Muitas tentativas. Tente novamente em ${Math.ceil(espera / 60)} min.`, email };
 
-  const [u] = db.select().from(schema.usuarios).where(eq(schema.usuarios.email, email)).all();
+  const [u] = await db.select().from(schema.usuarios).where(eq(schema.usuarios.email, email));
   const ok = verificarSenha(String(fd.get("senha") ?? ""), u?.senhaHash);
   if (!ok || !u?.ativo) {
-    registrarFalha(db, chaves);
+    await registrarFalha(db, chaves);
     return { erro: "E-mail ou senha inválidos", email };
   }
-  limparFalhas(db, chaveEmail);
+  await limparFalhas(db, chaveEmail);
   (await cookies()).set(COOKIE, criarToken(u.id), {
     httpOnly: true, sameSite: "lax", path: "/", maxAge: DURACAO_S, secure: config.cookieSeguro,
   });

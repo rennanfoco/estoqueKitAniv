@@ -1,10 +1,10 @@
 // Restaura um backup. PARE o app antes. Uso: npm run restore -- backups/kits-AAAA-MM-DD-hh-mm-ss.db
 import Database from "better-sqlite3";
-import { config } from "@/config/env";
+import { caminhoLocal } from "./local";
 import { copyFileSync, existsSync, rmSync } from "node:fs";
 
 const arquivo = process.argv[2];
-const alvo = config.dbPath;
+const alvo = caminhoLocal();
 if (!arquivo || !existsSync(arquivo)) { console.error("Informe um arquivo de backup existente."); process.exit(1); }
 
 const t = new Database(arquivo, { readonly: true });
