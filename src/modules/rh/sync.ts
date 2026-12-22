@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import { colaboradores, syncLogs } from "@/db/schema";
-import { liberarKitsDoColaborador } from "@/modules/estoque";
 import { criarResolvedorDeUnidades, type UnidadeResolvida } from "./resolver-unidade";
 import type { RhColaborador, RhProvider } from "./types";
 import { ALIASES_UNIDADES, type AliasUnidade } from "./unidades-aliases";
@@ -10,7 +9,6 @@ export interface ResultadoSync {
   criados: number;
   atualizados: number;
   desligados: number;
-  kitsLiberados: number;
   unidadesDesconhecidas: string[];
 }
 
@@ -37,11 +35,10 @@ const mudou = (atual: Existente, novos: Record<string, unknown>) =>
 
 /**
  * Sincroniza colaboradores com o RH. Quem some do retorno NÃO é tratado como desligado (evita
- * liberar kits por falha da API); só vale a situação/data de desligamento informada pelo RH.
+ * contar sobra por falha da API); só vale a situação/data de desligamento informada pelo RH.
  *
  * Pensado para banco remoto (Turso): lê tudo de uma vez, compara em memória e grava só o que
- * mudou, em lotes. Os kits dos desligados são liberados ANTES de marcar o desligamento, então uma
- * falha no meio é corrigida na próxima execução (idempotente).
+ * mudou, em lotes; repetir a execução é seguro (idempotente).
  */
 export async function sincronizarRh(
   db: Db,
@@ -58,12 +55,11 @@ export async function sincronizarRh(
     ]);
     const porIdRh = new Map(existentes.map((e) => [e.idRh, e]));
 
-    const r: ResultadoSync = { criados: 0, atualizados: 0, desligados: 0, kitsLiberados: 0, unidadesDesconhecidas: [] };
+    const r: ResultadoSync = { criados: 0, atualizados: 0, desligados: 0, unidadesDesconhecidas: [] };
     const desconhecidas = new Set<string>();
     const agora = new Date().toISOString();
     const novos: (typeof colaboradores.$inferInsert)[] = [];
     const alteracoes: { id: number; campos: ReturnType<typeof camposDoRh> }[] = [];
-    const aLiberar: number[] = [];
 
     for (const c of lista) {
       const unidade = c.unidade ? resolverUnidade(c.unidade, c.centroCusto ?? null) : null;
@@ -77,16 +73,11 @@ export async function sincronizarRh(
       } else {
         r.atualizados++;
         if (mudou(atual, campos)) alteracoes.push({ id: atual.id, campos });
-        if (c.desligado && atual.status !== "desligado") aLiberar.push(atual.id);
       }
       if (c.desligado && atual?.status !== "desligado") r.desligados++;
     }
 
-    // 1) devolve ao estoque os kits de quem acabou de ser desligado
-    for (const id of aLiberar) {
-      r.kitsLiberados += (await db.transaction((tx) => liberarKitsDoColaborador(tx, id, "sync"))).length;
-    }
-    // 2) grava novos e alterados, em lotes (um comando por lote)
+    // grava novos e alterados, em lotes (um comando por lote)
     for (const lote of emLotes(novos)) await db.insert(colaboradores).values(lote);
     for (const lote of emLotes(alteracoes)) {
       const [primeiro, ...resto] = lote.map((a) =>

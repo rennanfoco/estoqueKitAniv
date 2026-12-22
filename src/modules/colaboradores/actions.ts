@@ -5,8 +5,8 @@ import { exigirAdmin } from "@/modules/auth/sessao";
 import { desligarColaborador, importarColaboradoresCsv } from "./service";
 
 export async function desligar(fd: FormData) {
-  const u = await exigirAdmin();
-  await desligarColaborador(getDb(), Number(fd.get("colaboradorId")), u.email);
+  await exigirAdmin();
+  await desligarColaborador(getDb(), Number(fd.get("colaboradorId")));
   revalidatePath("/", "layout");
 }
 

@@ -58,6 +58,7 @@ export const kits = sqliteTable(
   (t) => [index("kits_unidade_status_idx").on(t.unidadeId, t.status)],
 );
 
+/** Sem uso desde que a entrega passou a ser automática; mantida para não apagar o histórico. */
 export const atribuicoes = sqliteTable(
   "atribuicoes",
   {

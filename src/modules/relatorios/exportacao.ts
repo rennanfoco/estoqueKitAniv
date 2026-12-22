@@ -1,7 +1,7 @@
 import type { Db } from "@/db";
 import { toCsv } from "@/shared/csv";
-import { nomesDasUnidades, saldoPorUnidade } from "@/modules/estoque";
-import { economiaDesligamentos, entregas, resumoPorRemessa } from "./queries";
+import { carregarBase, doIndice, estoqueHoje, previsaoPorUnidade, rotulo } from "@/modules/estoque";
+import { economiaDesligamentos, entregas, resumoPorSemestre } from "./queries";
 
 export const TIPOS_EXPORTACAO = ["entregas", "saldo", "semestres", "economia"] as const;
 export type TipoExportacao = (typeof TIPOS_EXPORTACAO)[number];
@@ -14,29 +14,33 @@ export async function gerarCsv(db: Db, tipo: TipoExportacao): Promise<{ nome: st
     case "entregas":
       return {
         nome: "entregas",
-        csv: toCsv(["Colaborador", "Matrícula", "Unidade", "Centro de custo", "Ano", "Entregue em", "Entregue por"],
-          (await entregas(db)).map((e) => [e.colaborador, e.idRh, e.unidade, e.centroCusto, e.ano, e.entregueEm, e.entreguePor])),
+        csv: toCsv(["Colaborador", "Matrícula", "Unidade", "Centro de custo", "Aniversário"],
+          (await entregas(db)).map((e) => [e.colaborador, e.idRh, e.unidade, e.centroCusto, e.data])),
       };
     case "saldo": {
-      const nomes = await nomesDasUnidades(db);
+      const base = await carregarBase(db);
+      const hoje = estoqueHoje(base);
       return {
-        nome: "saldo-por-unidade",
-        csv: toCsv(["Unidade", "Em estoque", "Reservado", "Entregue", "Baixado"],
-          (await saldoPorUnidade(db)).map((s) => [nomes.get(s.unidadeId) ?? "", s.emEstoque, s.reservado, s.entregue, s.baixado])),
+        nome: `sobra-e-falta-${rotulo(doIndice(base.foco))}`,
+        csv: toCsv(["Unidade", "Em estoque hoje", "Kits para o semestre", "Aniversariantes", "Já entregues", "Sobra", "Falta"],
+          previsaoPorUnidade(base, base.foco).map((l) => [
+            l.unidade, l.unidadeId == null ? 0 : (hoje.get(l.unidadeId)?.quantidade ?? 0), l.temos, l.aniversariantes,
+            l.entregues, Math.max(0, l.saldo), Math.max(0, -l.saldo),
+          ])),
       };
     }
     case "semestres":
       return {
         nome: "resumo-por-semestre",
-        csv: toCsv(["Semestre", "Recebidos", "Em estoque", "Reservados", "Entregues", "Baixados"],
-          (await resumoPorRemessa(db)).map((r) => [r.semestre, r.recebidos, r.emEstoque, r.reservados, r.entregues, r.baixados])),
+        csv: toCsv(["Semestre", "Kits novos", "Aniversariantes", "Já entregues", "Sobra", "Falta"],
+          (await resumoPorSemestre(db)).map((r) => [r.semestre, r.kitsNovos, r.aniversariantes, r.entregues, r.sobra, r.falta])),
       };
     case "economia": {
       const e = await economiaDesligamentos(db);
       return {
         nome: "economia-desligamentos",
-        csv: toCsv(["Liberados por desligamento", "Reaproveitados", "Valor reaproveitado (R$)"],
-          [[e.liberados, e.reaproveitados, (e.valorReaproveitadoCentavos / 100).toFixed(2).replace(".", ",")]]),
+        csv: toCsv(["Kits que sobraram por desligamento", "Valor (R$)"],
+          [[e.sobraram, (e.valorCentavos / 100).toFixed(2).replace(".", ",")]]),
       };
     }
   }

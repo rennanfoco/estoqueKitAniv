@@ -1,6 +1,6 @@
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { atribuicoes, colaboradores, unidades } from "@/db/schema";
+import { colaboradores, unidades } from "@/db/schema";
 import { hojeIso } from "@/shared/format";
 
 export interface ProximoAniversariante {
@@ -9,7 +9,6 @@ export interface ProximoAniversariante {
   unidade: string | null;
   /** AAAA-MM-DD do aniversário dentro da janela. */
   data: string;
-  situacao: "sem_kit" | "reservado" | "entregue";
 }
 
 /** Datas da janela (hoje incluso) indexadas por "MM-DD"; trata virada de ano e 29/02 em ano comum. */
@@ -35,20 +34,7 @@ export async function proximosAniversariantes(db: Db, dias = 15, hoje = hojeIso(
     .from(colaboradores)
     .leftJoin(unidades, eq(colaboradores.unidadeId, unidades.id))
     .where(and(eq(colaboradores.status, "ativo"), inArray(mesDia, [...janela.keys()])));
-  if (!linhas.length) return [];
-
-  const anos = [...new Set([...janela.values()].map((d) => Number(d.slice(0, 4))))];
-  const atrs = await db
-    .select({ colaboradorId: atribuicoes.colaboradorId, ano: atribuicoes.anoAniversario, status: atribuicoes.status })
-    .from(atribuicoes)
-    .where(and(inArray(atribuicoes.anoAniversario, anos), ne(atribuicoes.status, "cancelado")));
-  const porChave = new Map(atrs.map((a) => [`${a.colaboradorId}:${a.ano}`, a.status]));
-
   return linhas
-    .map(({ mesDia: md, ...c }) => {
-      const data = janela.get(md)!;
-      const status = porChave.get(`${c.id}:${data.slice(0, 4)}`);
-      return { ...c, data, situacao: status === "reservado" || status === "entregue" ? status : ("sem_kit" as const) };
-    })
+    .map(({ mesDia: md, ...c }) => ({ ...c, data: janela.get(md)! }))
     .sort((a, b) => a.data.localeCompare(b.data) || a.nome.localeCompare(b.nome));
 }

@@ -11,7 +11,7 @@ describe("próximos aniversariantes", () => {
       novo("jan", "0000-01-03"), novo("dez", "0000-12-25"), novo("fora", "0000-02-10"), novo("saiu", "0000-12-26", "desligado"),
     ]);
     const r = await proximosAniversariantes(db, 15, "2026-12-22");
-    expect(r.map((c) => [c.nome, c.data, c.situacao])).toEqual([["dez", "2026-12-25", "sem_kit"], ["jan", "2027-01-03", "sem_kit"]]);
+    expect(r.map((c) => [c.nome, c.data])).toEqual([["dez", "2026-12-25"], ["jan", "2027-01-03"]]);
   });
 
   it("29/02 aparece em 28/02 quando o ano não é bissexto", () => {

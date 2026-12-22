@@ -28,7 +28,7 @@ Configuração por variáveis de ambiente no `.env` (modelo em `.env.example`).
 src/
   app/            Rotas do Next: só composição de página (sem regra de negócio)
   modules/        Um módulo por domínio
-    estoque/        remessas, kits, reservas/entregas/liberações, saldo e déficit
+    estoque/        remessas, kits, ajuste/baixa e a conta de sobra e falta (previsao.ts)
     colaboradores/  aniversariantes, desligamento manual, importação CSV
     rh/             integração com o RH: config, mapeamento, providers, sincronização
     relatorios/     consultas e exportação CSV
@@ -52,10 +52,11 @@ Convenções dos módulos:
 
 ## Regras centrais
 1. Remessa cria um kit rastreável por unidade.
-2. Reserva usa o kit livre mais antigo da unidade do colaborador (outra unidade só se autorizado).
-3. Desligamento (RH ou manual) cancela a reserva e devolve o kit ao estoque; kit já entregue nunca volta.
-4. Quem some da resposta do RH **não** é tratado como desligado.
-5. Aniversário vem do RH só com dia e mês; o ano é guardado como `0000`.
+2. Não há reserva: o kit sai do estoque sozinho no dia do aniversário (calculado na hora).
+3. Tem kit quem já estava admitido e não tinha sido desligado na data; desligado antes vira sobra.
+4. A sobra de um semestre abate a compra do seguinte; uma unidade não cobre a falta de outra.
+5. Quem some da resposta do RH **não** é tratado como desligado.
+6. Aniversário vem do RH só com dia e mês; o ano é guardado como `0000`.
 
 ## Integração com o RH
 `RH_PROVIDER=mock | http | beehome`. Cada provider está em `src/modules/rh/providers/` e devolve a lista

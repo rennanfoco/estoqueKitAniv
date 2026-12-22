@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { schema, type Db } from "@/db";
 import { criarDbDeTeste, primeiro } from "@/db/teste";
-import { registrarRemessa, reservarKit, saldoPorUnidade } from "@/modules/estoque";
+import { registrarRemessa } from "@/modules/estoque";
 import { sincronizarRh } from "./sync";
 import type { RhColaborador, RhProvider } from "./types";
 
@@ -20,15 +20,12 @@ beforeEach(async () => {
 });
 
 describe("sincronizarRh", () => {
-  it("cria, atualiza e libera kit reservado de quem foi desligado", async () => {
+  it("cria, atualiza e marca quem foi desligado, com a data", async () => {
     let r = await sincronizarRh(db, rh([c("1"), c("2")]));
     expect(r).toMatchObject({ criados: 2, atualizados: 0, desligados: 0 });
-    await reservarKit(db, (await colab("1")).id, 2026);
-    expect((await saldoPorUnidade(db))[0].reservado).toBe(1);
-
     r = await sincronizarRh(db, rh([c("1", { desligado: true, desligamento: "2026-03-01" }), c("2")]));
-    expect(r).toMatchObject({ criados: 0, atualizados: 2, desligados: 1, kitsLiberados: 1 });
-    expect((await saldoPorUnidade(db))[0]).toMatchObject({ emEstoque: 2, reservado: 0 });
+    expect(r).toMatchObject({ criados: 0, atualizados: 2, desligados: 1 });
+    expect(await colab("1")).toMatchObject({ status: "desligado", dataDesligamento: "2026-03-01" });
 
     r = await sincronizarRh(db, rh([c("1", { desligado: true }), c("2")])); // idempotente
     expect(r.desligados).toBe(0);

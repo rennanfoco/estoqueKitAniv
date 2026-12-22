@@ -1,27 +1,39 @@
 import { getDb } from "@/db";
 import { ehAdmin, exigirUsuario } from "@/modules/auth/sessao";
-import { listarRemessas, listarUnidades, saldoPorUnidade, ultimasMovimentacoes } from "@/modules/estoque";
+import Link from "next/link";
+import {
+  carregarBase, doIndice, estoqueHoje, indiceDe, lerPeriodo, listarRemessas, listarUnidades, previsaoPorUnidade, rotulo,
+  ultimasMovimentacoes,
+} from "@/modules/estoque";
 import { ajustar, baixar, novaRemessa } from "@/modules/estoque/actions";
 import { brl, dataHora } from "@/shared/format";
 import { Aviso } from "@/shared/ui/aviso";
+import { Cartao } from "@/shared/ui/cartao";
 import { Secao, Titulo } from "@/shared/ui/secao";
 import { Celula1, Tabela } from "@/shared/ui/tabela";
 
 export const dynamic = "force-dynamic";
 
-export default async function Estoque({ searchParams }: { searchParams: Promise<{ baixa?: string; ajuste?: string }> }) {
+export default async function Estoque({ searchParams }: { searchParams: Promise<{ baixa?: string; ajuste?: string; sem?: string }> }) {
   const admin = ehAdmin(await exigirUsuario());
-  const { baixa, ajuste } = await searchParams;
+  const { baixa, ajuste, sem } = await searchParams;
   const db = getDb();
-  const [unidades, remessas, movimentacoes, saldos] = await Promise.all([
-    listarUnidades(db), listarRemessas(db), ultimasMovimentacoes(db), saldoPorUnidade(db),
+  const [unidades, remessas, movimentacoes, base] = await Promise.all([
+    listarUnidades(db), listarRemessas(db), ultimasMovimentacoes(db), carregarBase(db),
   ]);
-  const porUnidade = new Map(saldos.map((s) => [s.unidadeId, s]));
-  const totalLivres = saldos.reduce((n, s) => n + s.emEstoque, 0);
-
+  const pedido = lerPeriodo(sem);
+  const indice = Math.max(base.inicio, pedido ? indiceDe(pedido) : base.foco);
+  const semestre = rotulo(doIndice(indice));
+  const opcoes = Array.from({ length: Math.max(base.foco + 3, indice) - base.inicio + 1 }, (_, i) => base.inicio + i);
+  const linhas = previsaoPorUnidade(base, indice);
+  const hoje = estoqueHoje(base);
+  const soma = (f: (l: (typeof linhas)[number]) => number) => linhas.reduce((n, l) => n + f(l), 0);
+  const sobra = soma((l) => Math.max(0, l.saldo));
+  const falta = soma((l) => Math.max(0, -l.saldo));
+  const totalHoje = [...hoje.values()].reduce((n, e) => n + e.quantidade, 0);
   return (
     <div className="cascata space-y-8">
-      <Titulo sobre="Kits por unidade, remessas e movimentações">estoque</Titulo>
+      <Titulo sobre="Sobra e falta por unidade, remessas e movimentações">estoque</Titulo>
       {baixa === "ok" && <Aviso>Baixa registrada.</Aviso>}
       {baixa === "erro" && <Aviso tipo="erro">Baixa não registrada: não há essa quantidade de kits livres na unidade.</Aviso>}
 
@@ -30,35 +42,52 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
       {ajuste === "desatualizado" && <Aviso tipo="erro">Quantidade não alterada: o estoque da unidade mudou enquanto a tela estava aberta. Confira o número e tente de novo.</Aviso>}
       {ajuste === "sem_remessa" && <Aviso tipo="erro">Quantidade não alterada: registre a primeira remessa antes de adicionar kits.</Aviso>}
 
-      <Secao titulo="Kits por unidade" acao={<p className="text-sm"><b>{totalLivres}</b> em estoque no total</p>}>
-        {admin && (
-          <p className="text-sm text-grafite/80">
-            Para corrigir, troque o número em estoque e salve. Aumentar cria kits na remessa mais recente; diminuir registra baixa.
-          </p>
-        )}
-        <Tabela cabecalho={["Unidade", "Em estoque", "Reservados", "Entregues", "Baixados"]} vazio="Nenhuma unidade cadastrada.">
-          {unidades.map((u) => {
-            const s = porUnidade.get(u.id);
-            const livres = s?.emEstoque ?? 0;
+      <Secao titulo={`Sobra e falta em ${semestre}`}>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rotulo mr-1">Semestre</span>
+          {opcoes.map((i) => (
+            <Link key={i} href={`/estoque?sem=${rotulo(doIndice(i))}`} aria-current={i === indice ? "page" : undefined}
+              className={`aba ${i === indice ? "aba-ativa" : ""}`}>{rotulo(doIndice(i))}</Link>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Cartao titulo="Em estoque hoje" valor={totalHoje} />
+          <Cartao titulo="Aniversariantes" valor={soma((l) => l.aniversariantes)} tom="sol" />
+          <Cartao titulo="Sobra" valor={sobra} tom="mata" />
+          <Cartao titulo="Falta comprar" valor={falta} tom="foco" />
+        </div>
+        <p className="text-sm text-grafite/80">
+          <b>Hoje</b> é o que a unidade tem agora; <b>Kits</b> é o disponível para o semestre. O kit sai do estoque sozinho no dia do aniversário. A sobra de um semestre abate a compra do seguinte, e cada unidade é contada separada.
+          {admin && " Para corrigir o que a unidade tem hoje, troque o número e salve: aumentar cria kits, diminuir registra baixa."}
+        </p>
+        <Tabela cabecalho={["Unidade", "Hoje", "Kits", "Aniv.", "Entregues", "Resultado"]} vazio="Nenhuma unidade cadastrada.">
+          {linhas.map((l) => {
+            const atual = l.unidadeId == null ? 0 : (hoje.get(l.unidadeId)?.quantidade ?? 0);
             return (
-              <tr key={u.id}>
-                <td className="font-semibold">{u.nome}</td>
+              <tr key={l.unidadeId ?? "sem-unidade"}>
+                <td className="font-semibold">{l.unidade}</td>
                 <td>
-                  {admin ? (
+                  {admin && l.unidadeId != null ? (
                     <form action={ajustar} className="flex items-center gap-2">
-                      <input type="hidden" name="unidadeId" value={u.id} />
-                      <input type="hidden" name="esperado" value={livres} />
-                      <input key={livres} name="quantidade" type="number" min={0} defaultValue={livres} required
-                        aria-label={`Kits em estoque em ${u.nome}`} className="campo w-24 text-right font-bold" />
+                      <input type="hidden" name="unidadeId" value={l.unidadeId} />
+                      <input type="hidden" name="esperado" value={atual} />
+                      <input type="hidden" name="sem" value={semestre} />
+                      <input key={atual} name="quantidade" type="number" min={0} defaultValue={atual} required
+                        aria-label={`Kits em estoque em ${l.unidade}`} className="campo w-16 text-right font-bold" />
                       <button className="botao">Salvar</button>
                     </form>
                   ) : (
-                    <span className="text-base font-bold">{livres}</span>
+                    <span className="text-base font-bold">{atual}</span>
                   )}
                 </td>
-                <td>{s?.reservado ?? 0}</td>
-                <td>{s?.entregue ?? 0}</td>
-                <td>{s?.baixado ?? 0}</td>
+                <td>{l.temos}</td>
+                <td>{l.aniversariantes}</td>
+                <td>{l.entregues}</td>
+                <td>
+                  <span className={`selo ${l.saldo < 0 ? "bg-foco/10 [--marcador:var(--color-foco)]" : l.saldo > 0 ? "bg-mata/12 [--marcador:var(--color-mata)]" : "bg-linha/60 [--marcador:var(--color-grafite)]"}`}>
+                    {l.saldo < 0 ? `Faltam ${-l.saldo}` : l.saldo > 0 ? `Sobram ${l.saldo}` : "Na conta"}
+                  </span>
+                </td>
               </tr>
             );
           })}
@@ -84,7 +113,7 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
           <form action={novaRemessa} className="space-y-4 border-t border-dashed border-linha p-4">
             <div className="flex flex-wrap gap-3">
               <label className="space-y-1"><span className="rotulo block">Semestre</span>
-                <input name="semestre" placeholder="2027-S2" required className="campo w-32" />
+                <input name="semestre" placeholder="2027-S2" pattern="[0-9]{4}-[Ss][12]" title="Ex.: 2027-S2" required className="campo w-32" />
               </label>
               <label className="space-y-1"><span className="rotulo block">Recebimento</span>
                 <input name="data" type="date" required className="campo" />
