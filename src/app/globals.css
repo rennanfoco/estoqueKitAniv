@@ -1,26 +1,157 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/*
+ * Identidade visual Foco (manual de marca): vermelho #F20000 e branco como cores institucionais,
+ * paleta de suporte apenas em detalhes, família Omnes. Só tema claro.
+ */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* institucionais */
+  --color-foco: #f20000;
+  --color-foco-escuro: #c20000;
+  /* suporte */
+  --color-grafite: #494949;
+  --color-mata: #106b55;
+  --color-sol: #ffb93c;
+  --color-pessego: #f7c59f;
+  /* neutros de fundo e linha */
+  --color-nevoa: #f7f6f6;
+  --color-linha: #e6e2e2;
+
+  /* Omnes é licenciada: usa a instalada ou a do kit web, senão a Nunito (arredondada, parecida) */
+  --font-sans: "Omnes", "omnes-pro", var(--fonte-substituta), sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-nevoa);
+  color: var(--color-grafite);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-sol);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .painel {
+    @apply border border-linha bg-white;
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgb(73 73 73 / 0.05), 0 10px 24px -18px rgb(194 0 0 / 0.35);
+  }
+
+  .rotulo {
+    @apply text-xs font-bold uppercase tracking-wider text-grafite;
+  }
+
+  /* botão secundário: contorno vermelho */
+  .botao {
+    @apply inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] border-foco bg-white px-4 py-1.5 text-sm font-bold text-foco-escuro transition select-none hover:bg-foco/5 active:scale-[0.97];
+  }
+  .botao:disabled {
+    @apply cursor-wait opacity-60;
+  }
+  .botao-foco {
+    @apply bg-foco text-white hover:border-foco-escuro hover:bg-foco-escuro;
+  }
+  .botao-ok {
+    @apply border-mata bg-mata text-white hover:bg-mata/90;
+  }
+  .botao-leve {
+    @apply cursor-pointer whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold text-grafite underline-offset-4 transition hover:bg-nevoa hover:text-foco-escuro hover:underline;
+  }
+
+  .campo {
+    @apply rounded-lg border-[1.5px] border-linha bg-white px-3 py-1.5 text-sm text-grafite transition placeholder:text-grafite/60 focus:border-foco focus:outline-none;
+  }
+  .campo:focus-visible {
+    outline: 3px solid var(--color-sol);
+    outline-offset: 1px;
+  }
+
+  .aba {
+    @apply rounded-full px-3 py-1 text-sm font-semibold text-grafite transition hover:bg-foco/8 hover:text-foco-escuro;
+  }
+  .aba-ativa {
+    @apply bg-foco text-white hover:bg-foco hover:text-white;
+  }
+
+  .selo {
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold text-grafite;
+  }
+  .selo::before {
+    content: "";
+    @apply size-2 rounded-full;
+    background: var(--marcador, currentColor);
+  }
+
+  .tabela {
+    @apply w-full border-collapse text-sm tabular-nums;
+  }
+  .tabela th {
+    @apply border-b-2 border-foco px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-grafite;
+  }
+  .tabela td {
+    @apply border-b border-linha px-4 py-2.5 align-middle;
+  }
+  .tabela tbody tr:last-child td {
+    @apply border-b-0;
+  }
+  .tabela tbody tr {
+    @apply transition-colors hover:bg-foco/4;
+  }
+
+  /* o traço curto que abre os títulos no manual */
+  .traco::before {
+    content: "";
+    @apply mb-3 block h-1 w-12 rounded-full bg-foco;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  .gaveta > summary {
+    @apply flex cursor-pointer list-none items-center gap-3 px-4 py-3 text-base font-bold text-foco-escuro;
+  }
+  .gaveta > summary::before {
+    content: "+";
+    @apply grid size-6 place-items-center rounded-full border-[1.5px] border-foco text-base leading-none transition-transform;
+  }
+  .gaveta[open] > summary::before {
+    transform: rotate(45deg);
+    @apply bg-foco text-white;
+  }
+}
+
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* carregamento em cascata dos blocos de cada página */
+.cascata > * {
+  animation: entrar 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.cascata > :nth-child(2) { animation-delay: 0.05s; }
+.cascata > :nth-child(3) { animation-delay: 0.1s; }
+.cascata > :nth-child(4) { animation-delay: 0.15s; }
+.cascata > :nth-child(5) { animation-delay: 0.2s; }
+.cascata > :nth-child(n + 6) { animation-delay: 0.25s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cascata > * {
+    animation: none;
+  }
+  .botao {
+    transition: none;
+  }
 }

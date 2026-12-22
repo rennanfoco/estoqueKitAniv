@@ -1,5 +1,6 @@
 import { exigirUsuario } from "@/modules/auth/sessao";
 import { trocarMinhaSenha } from "@/modules/usuarios/actions";
+import { Aviso } from "@/shared/ui/aviso";
 import { Titulo } from "@/shared/ui/secao";
 
 export const dynamic = "force-dynamic";
@@ -15,17 +16,20 @@ export default async function Conta({ searchParams }: { searchParams: Promise<{ 
   const u = await exigirUsuario();
   const { senha } = await searchParams;
   return (
-    <div className="max-w-sm space-y-6">
-      <Titulo>Minha conta</Titulo>
-      <p className="text-sm text-gray-600">{u.email}</p>
-      {senha && MENSAGEM[senha] && (
-        <p className={`rounded border px-3 py-2 text-sm ${senha === "ok" ? "border-green-200 bg-green-50" : "border-red-200 bg-red-50"}`}>{MENSAGEM[senha]}</p>
-      )}
-      <form action={trocarMinhaSenha} className="space-y-3 rounded-lg border bg-white p-4 text-sm">
-        <input name="atual" type="password" placeholder="Senha atual" required autoComplete="current-password" className="w-full rounded border p-2" />
-        <input name="nova" type="password" placeholder="Nova senha (8+)" minLength={8} required autoComplete="new-password" className="w-full rounded border p-2" />
-        <input name="confirmacao" type="password" placeholder="Repita a nova senha" minLength={8} required autoComplete="new-password" className="w-full rounded border p-2" />
-        <button className="rounded bg-gray-900 px-3 py-1 text-white">Trocar senha</button>
+    <div className="cascata max-w-sm space-y-6">
+      <Titulo sobre={u.email}>minha conta</Titulo>
+      {senha && MENSAGEM[senha] && <Aviso tipo={senha === "ok" ? "ok" : "erro"}>{MENSAGEM[senha]}</Aviso>}
+      <form action={trocarMinhaSenha} className="painel space-y-3 p-4">
+        <label className="block space-y-1"><span className="rotulo">Senha atual</span>
+          <input name="atual" type="password" required autoComplete="current-password" className="campo w-full" />
+        </label>
+        <label className="block space-y-1"><span className="rotulo">Nova senha (8+)</span>
+          <input name="nova" type="password" minLength={8} required autoComplete="new-password" className="campo w-full" />
+        </label>
+        <label className="block space-y-1"><span className="rotulo">Repita a nova senha</span>
+          <input name="confirmacao" type="password" minLength={8} required autoComplete="new-password" className="campo w-full" />
+        </label>
+        <button className="botao botao-foco">Trocar senha</button>
       </form>
     </div>
   );

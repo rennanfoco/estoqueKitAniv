@@ -13,14 +13,22 @@ export default async function Sync() {
   await exigirAdmin();
   const sincronizacoes = await ultimasSincronizacoes(getDb());
   return (
-    <div className="space-y-6">
-      <Titulo>Sincronização com o RH</Titulo>
-      <p className="text-sm text-gray-600">Fonte atual: <b>{lerConfigRh().provider}</b> (configure no <code>.env</code>).</p>
-      <form action={sincronizarAgora}><button className="rounded bg-gray-900 px-3 py-2 text-white">Sincronizar agora</button></form>
+    <div className="cascata space-y-6">
+      <Titulo sobre={`Fonte: ${lerConfigRh().provider}`}>sincronização com o RH</Titulo>
+      <form action={sincronizarAgora}><button className="botao botao-foco">Sincronizar agora</button></form>
       <Tabela cabecalho={["Início", "Status", "Novos", "Atualizados", "Desligados", "Obs./erro"]} vazio="Nenhuma sincronização ainda.">
         {sincronizacoes.map((l) => (
-          <tr key={l.id} className="border-t">
-            <Celula1>{dataHora(l.iniciadoEm)}</Celula1><td>{l.status ?? "..."}</td><td>{l.criados}</td><td>{l.atualizados}</td><td>{l.desligados}</td><td>{l.erro}</td>
+          <tr key={l.id}>
+            <Celula1><span className="whitespace-nowrap text-xs">{dataHora(l.iniciadoEm)}</span></Celula1>
+            <td>
+              <span className={`selo ${l.status === "erro" ? "bg-foco/10 [--marcador:var(--color-foco)]" : "bg-mata/12 [--marcador:var(--color-mata)]"}`}>
+                {l.status ?? "em andamento"}
+              </span>
+            </td>
+            <td>{l.criados}</td>
+            <td>{l.atualizados}</td>
+            <td>{l.desligados}</td>
+            <td className="text-xs text-grafite/80">{l.erro}</td>
           </tr>
         ))}
       </Tabela>
