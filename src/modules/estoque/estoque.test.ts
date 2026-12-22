@@ -2,7 +2,7 @@ import { describe, expect, it, beforeEach } from "vitest";
 import { criarDbDeTeste, primeiro } from "@/db/teste";
 import { schema, type Db } from "@/db";
 import {
-  baixarKits, cancelarReserva, deficitPorUnidade, desfazerEntrega, entregarKit, liberarPorDesligamento,
+  ajustarEstoque, baixarKits, cancelarReserva, deficitPorUnidade, desfazerEntrega, entregarKit, liberarPorDesligamento,
   registrarRemessa, reservarEmLote, reservarKit, saldoPorUnidade,
 } from "./index";
 
@@ -29,6 +29,21 @@ beforeEach(async () => {
 const total = (s: { emEstoque: number; reservado: number; entregue: number; baixado: number }) => s.emEstoque + s.reservado + s.entregue + s.baixado;
 
 describe("estoque de kits", () => {
+  it("ajusta a quantidade livre para mais e para menos, sem mexer nos reservados", async () => {
+    await reservarKit(db, await colab("A", sao), 2026);
+    expect(await ajustarEstoque(db, sao, 1, 4, "rh")).toBe("ok");
+    expect(await saldoDe(sao)).toMatchObject({ emEstoque: 4, reservado: 1, baixado: 0 });
+    expect(await ajustarEstoque(db, sao, 4, 0, "rh")).toBe("ok");
+    expect(await saldoDe(sao)).toMatchObject({ emEstoque: 0, reservado: 1, baixado: 4 });
+  });
+
+  it("recusa ajuste inválido ou feito sobre um número desatualizado", async () => {
+    expect(await ajustarEstoque(db, sao, 2, -1, "rh")).toBe("invalido");
+    expect(await ajustarEstoque(db, sao, 2, 1.5, "rh")).toBe("invalido");
+    expect(await ajustarEstoque(db, sao, 3, 5, "rh")).toBe("desatualizado");
+    expect((await saldoDe(sao)).emEstoque).toBe(2);
+  });
+
   it("cancelar reserva devolve o kit, sem contar como desligamento, e permite reservar de novo", async () => {
     const a = await colab("A", sao);
     const atr = (await reservarKit(db, a, 2026))!;

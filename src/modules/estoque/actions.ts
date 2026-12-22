@@ -3,12 +3,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { exigirAdmin, exigirUsuario } from "@/modules/auth/sessao";
+import { ajustarEstoque } from "./ajuste";
 import { cancelarReserva, desfazerEntrega, entregarKit, reservarKit } from "./atribuicoes";
 import { baixarKits } from "./kits";
 import { reservarEmLote } from "./lote";
 import { registrarRemessa } from "./remessas";
 
-// operador: reservar, entregar e cancelar reserva. admin: desfazer entrega, baixar kit e registrar remessa.
+// operador: reservar, entregar e cancelar reserva. admin: desfazer entrega, baixar kit, ajustar quantidade e registrar remessa.
 
 export async function cancelar(fd: FormData) {
   const u = await exigirUsuario();
@@ -27,6 +28,16 @@ export async function baixar(fd: FormData) {
   const ok = await baixarKits(getDb(), Number(fd.get("unidadeId")), Number(fd.get("quantidade")), String(fd.get("motivo") ?? ""), u.email);
   revalidatePath("/", "layout");
   redirect(`/estoque?baixa=${ok ? "ok" : "erro"}`);
+}
+
+export async function ajustar(fd: FormData) {
+  const u = await exigirAdmin();
+  const texto = String(fd.get("quantidade") ?? "").trim();
+  const resultado = await ajustarEstoque(
+    getDb(), Number(fd.get("unidadeId")), Number(fd.get("esperado")), texto === "" ? NaN : Number(texto), u.email,
+  );
+  revalidatePath("/", "layout");
+  redirect(`/estoque?ajuste=${resultado}`);
 }
 
 export async function reservar(fd: FormData) {

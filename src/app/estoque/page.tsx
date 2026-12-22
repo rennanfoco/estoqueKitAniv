@@ -1,7 +1,7 @@
 import { getDb } from "@/db";
 import { ehAdmin, exigirUsuario } from "@/modules/auth/sessao";
-import { listarRemessas, listarUnidades, ultimasMovimentacoes } from "@/modules/estoque";
-import { baixar, novaRemessa } from "@/modules/estoque/actions";
+import { listarRemessas, listarUnidades, saldoPorUnidade, ultimasMovimentacoes } from "@/modules/estoque";
+import { ajustar, baixar, novaRemessa } from "@/modules/estoque/actions";
 import { brl, dataHora } from "@/shared/format";
 import { Aviso } from "@/shared/ui/aviso";
 import { Secao, Titulo } from "@/shared/ui/secao";
@@ -9,17 +9,61 @@ import { Celula1, Tabela } from "@/shared/ui/tabela";
 
 export const dynamic = "force-dynamic";
 
-export default async function Estoque({ searchParams }: { searchParams: Promise<{ baixa?: string }> }) {
+export default async function Estoque({ searchParams }: { searchParams: Promise<{ baixa?: string; ajuste?: string }> }) {
   const admin = ehAdmin(await exigirUsuario());
-  const { baixa } = await searchParams;
+  const { baixa, ajuste } = await searchParams;
   const db = getDb();
-  const [unidades, remessas, movimentacoes] = await Promise.all([listarUnidades(db), listarRemessas(db), ultimasMovimentacoes(db)]);
+  const [unidades, remessas, movimentacoes, saldos] = await Promise.all([
+    listarUnidades(db), listarRemessas(db), ultimasMovimentacoes(db), saldoPorUnidade(db),
+  ]);
+  const porUnidade = new Map(saldos.map((s) => [s.unidadeId, s]));
+  const totalLivres = saldos.reduce((n, s) => n + s.emEstoque, 0);
 
   return (
     <div className="cascata space-y-8">
-      <Titulo sobre="Remessas e movimentações">estoque</Titulo>
+      <Titulo sobre="Kits por unidade, remessas e movimentações">estoque</Titulo>
       {baixa === "ok" && <Aviso>Baixa registrada.</Aviso>}
       {baixa === "erro" && <Aviso tipo="erro">Baixa não registrada: não há essa quantidade de kits livres na unidade.</Aviso>}
+
+      {ajuste === "ok" && <Aviso>Quantidade atualizada.</Aviso>}
+      {ajuste === "invalido" && <Aviso tipo="erro">Quantidade não alterada: informe um número inteiro a partir de zero.</Aviso>}
+      {ajuste === "desatualizado" && <Aviso tipo="erro">Quantidade não alterada: o estoque da unidade mudou enquanto a tela estava aberta. Confira o número e tente de novo.</Aviso>}
+      {ajuste === "sem_remessa" && <Aviso tipo="erro">Quantidade não alterada: registre a primeira remessa antes de adicionar kits.</Aviso>}
+
+      <Secao titulo="Kits por unidade" acao={<p className="text-sm"><b>{totalLivres}</b> em estoque no total</p>}>
+        {admin && (
+          <p className="text-sm text-grafite/80">
+            Para corrigir, troque o número em estoque e salve. Aumentar cria kits na remessa mais recente; diminuir registra baixa.
+          </p>
+        )}
+        <Tabela cabecalho={["Unidade", "Em estoque", "Reservados", "Entregues", "Baixados"]} vazio="Nenhuma unidade cadastrada.">
+          {unidades.map((u) => {
+            const s = porUnidade.get(u.id);
+            const livres = s?.emEstoque ?? 0;
+            return (
+              <tr key={u.id}>
+                <td className="font-semibold">{u.nome}</td>
+                <td>
+                  {admin ? (
+                    <form action={ajustar} className="flex items-center gap-2">
+                      <input type="hidden" name="unidadeId" value={u.id} />
+                      <input type="hidden" name="esperado" value={livres} />
+                      <input key={livres} name="quantidade" type="number" min={0} defaultValue={livres} required
+                        aria-label={`Kits em estoque em ${u.nome}`} className="campo w-24 text-right font-bold" />
+                      <button className="botao">Salvar</button>
+                    </form>
+                  ) : (
+                    <span className="text-base font-bold">{livres}</span>
+                  )}
+                </td>
+                <td>{s?.reservado ?? 0}</td>
+                <td>{s?.entregue ?? 0}</td>
+                <td>{s?.baixado ?? 0}</td>
+              </tr>
+            );
+          })}
+        </Tabela>
+      </Secao>
 
       <Secao titulo="Remessas">
         <Tabela cabecalho={["Semestre", "Recebimento", "Valor unit.", "Obs."]} vazio="Nenhuma remessa registrada.">
