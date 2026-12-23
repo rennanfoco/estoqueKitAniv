@@ -20,7 +20,14 @@ beforeEach(async () => {
 });
 
 describe("sincronizarRh", () => {
+  it("não traz quem já chega desligado", async () => {
+    const r = await sincronizarRh(db, rh([c("1"), c("8", { desligado: true, desligamento: "2026-03-01" })]));
+    expect(r).toMatchObject({ criados: 1, desligados: 0 });
+    expect(await db.select().from(schema.colaboradores)).toHaveLength(1);
+  });
+
   it("mantém a data em que o desligamento foi percebido", async () => {
+    await sincronizarRh(db, rh([c("9")]));
     await sincronizarRh(db, rh([c("9", { desligado: true, desligamento: "2026-03-01" })]));
     await sincronizarRh(db, rh([c("9", { desligado: true, desligamento: "2026-04-15" })]));
     expect((await colab("9")).dataDesligamento).toBe("2026-03-01");
