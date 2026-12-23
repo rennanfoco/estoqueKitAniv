@@ -14,12 +14,17 @@ export interface Aniversariante {
   kit: SituacaoKit;
 }
 
-/** Colaboradores que fazem aniversário em `mes` (1-12), com a situação do kit em `ano`. */
+/**
+ * Colaboradores que fazem aniversário em `mes` (1-12), com a situação do kit em `ano`.
+ * Desligado só aparece até o fim do mês do desligamento. O registro continua no banco, porque quem já
+ * recebeu o kit precisa seguir contando na sobra e falta.
+ */
 export async function aniversariantesDoMes(db: Db, mes: number, ano: number, hoje?: string): Promise<Aniversariante[]> {
   const base = await carregarBase(db, hoje);
   const nomes = new Map(base.unidades.map((u) => [u.id, u.nome]));
   return base.colaboradores
     .filter((c) => Number(c.dataNascimento.slice(5, 7)) === mes)
+    .filter((c) => c.status !== "desligado" || (c.dataDesligamento ?? "").slice(0, 7) >= base.hoje.slice(0, 7))
     .map((c) => {
       const data = aniversarioEm(c.dataNascimento, ano);
       const kit: SituacaoKit =

@@ -20,6 +20,12 @@ beforeEach(async () => {
 });
 
 describe("sincronizarRh", () => {
+  it("mantém a data em que o desligamento foi percebido", async () => {
+    await sincronizarRh(db, rh([c("9", { desligado: true, desligamento: "2026-03-01" })]));
+    await sincronizarRh(db, rh([c("9", { desligado: true, desligamento: "2026-04-15" })]));
+    expect((await colab("9")).dataDesligamento).toBe("2026-03-01");
+  });
+
   it("cria, atualiza e marca quem foi desligado, com a data", async () => {
     let r = await sincronizarRh(db, rh([c("1"), c("2")]));
     expect(r).toMatchObject({ criados: 2, atualizados: 0, desligados: 0 });

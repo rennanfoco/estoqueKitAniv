@@ -4,3 +4,4 @@ export { baixarKits } from "./kits";
 export { ajustarEstoque, type ResultadoAjuste } from "./ajuste";
 export * from "./previsao";
 export { listarRemessas, listarUnidades, nomesDasUnidades, ultimasMovimentacoes } from "./queries";
+export { doarKits } from "./doacao";

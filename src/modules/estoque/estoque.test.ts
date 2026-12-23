@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { schema, type Db } from "@/db";
 import { criarDbDeTeste, primeiro } from "@/db/teste";
 import {
-  ajustarEstoque, aniversarioEm, baixarKits, carregarBase, estoqueHoje, indiceDe, previsaoPorUnidade, registrarRemessa,
+  ajustarEstoque, aniversarioEm, baixarKits, doarKits, carregarBase, estoqueHoje, indiceDe, previsaoPorUnidade, registrarRemessa,
 } from "./index";
 
 let db: Db;
@@ -115,5 +115,30 @@ describe("ajuste e baixa", () => {
     expect(await baixarKits(db, sao, 1, "  ", "rh", hoje)).toBe(false);
     expect(await baixarKits(db, sao, 2, "dano", "rh", hoje)).toBe(true);
     expect(await hojeEm(sao, hoje)).toBe(0);
+  });
+});
+
+describe("doação entre unidades", () => {
+  it("passa os kits de uma unidade para a outra, sem mudar o total", async () => {
+    expect(await doarKits(db, sao, rec, 2, "rh", ANTES)).toBe("ok");
+    expect(await hojeEm(sao)).toBe(1);
+    expect(await hojeEm(rec)).toBe(3);
+  });
+
+  it("recusa mais do que a origem tem, mesma unidade e quantidade inválida", async () => {
+    expect(await doarKits(db, sao, rec, 4, "rh", ANTES)).toBe("insuficiente");
+    expect(await doarKits(db, sao, sao, 1, "rh", ANTES)).toBe("invalido");
+    expect(await doarKits(db, sao, rec, 0, "rh", ANTES)).toBe("invalido");
+    expect(await hojeEm(sao)).toBe(3);
+  });
+
+  it("sobra antiga doada não some na falta antiga de quem recebe", async () => {
+    await colab(rec);
+    await colab(rec); // 2 aniversários em maio para 1 kit: faltou 1 no 1º semestre
+    const hoje = "2027-07-01";
+    expect(await doarKits(db, sao, rec, 2, "rh", hoje)).toBe("ok");
+    expect(await hojeEm(rec, hoje)).toBe(2);
+    expect((await linha(S2, rec, hoje)).saldo).toBe(2);
+    expect((await linha(S1, rec, hoje)).saldo).toBe(-1);
   });
 });

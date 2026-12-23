@@ -5,20 +5,23 @@ import { registrarMovimentacao } from "./movimentacoes";
 import { carregarBase, estoqueHoje, indiceDaRemessa, type Base } from "./previsao";
 
 /**
- * Marca `quantidade` kits da unidade como baixados, começando pelas remessas mais novas: assim a sobra
+ * Escolhe `quantidade` kits da unidade para sair dela, começando pelas remessas mais novas: assim a sobra
  * que veio de semestres anteriores não muda retroativamente.
  */
-export async function darBaixa(tx: Tx, base: Base, unidadeId: number, quantidade: number, usuario: string, detalhe: string) {
+export async function escolherKits(tx: Tx, base: Base, unidadeId: number, quantidade: number) {
   const periodo = new Map(base.remessas.map((r) => [r.id, indiceDaRemessa(base, r.semestre)]));
   const disponiveis = await tx
     .select({ id: kits.id, remessaId: kits.remessaId })
     .from(kits)
     .where(and(eq(kits.unidadeId, unidadeId), ne(kits.status, "baixado")))
     .orderBy(desc(kits.id));
-  const ids = disponiveis
+  return disponiveis
     .sort((a, b) => periodo.get(b.remessaId)! - periodo.get(a.remessaId)!)
-    .slice(0, quantidade)
-    .map((k) => k.id);
+    .slice(0, quantidade);
+}
+
+export async function darBaixa(tx: Tx, base: Base, unidadeId: number, quantidade: number, usuario: string, detalhe: string) {
+  const ids = (await escolherKits(tx, base, unidadeId, quantidade)).map((k) => k.id);
   for (let i = 0; i < ids.length; i += 100) {
     await tx.update(kits).set({ status: "baixado" }).where(inArray(kits.id, ids.slice(i, i + 100)));
   }

@@ -67,6 +67,9 @@ export async function sincronizarRh(
 
       const campos = camposDoRh(c, unidade);
       const atual = porIdRh.get(c.idRh);
+      // O Beehome não informa a data do desligamento (vem a de hoje): vale a do dia em que foi percebido,
+      // senão o desligado "renasceria" no mês atual a cada sincronização.
+      if (c.desligado && atual?.status === "desligado" && atual.dataDesligamento) campos.dataDesligamento = atual.dataDesligamento;
       if (!atual) {
         r.criados++;
         novos.push({ idRh: c.idRh, ...campos, atualizadoEm: agora });

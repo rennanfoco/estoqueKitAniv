@@ -10,7 +10,7 @@ export type ResultadoAjuste = "ok" | "invalido" | "desatualizado" | "sem_remessa
 const MAXIMO = 5000;
 
 /** Remessa do semestre em andamento; se ainda não existe, cria uma marcada como ajuste. */
-async function remessaParaAjuste(tx: Tx, base: Base): Promise<number | null> {
+export async function remessaParaAjuste(tx: Tx, base: Base, observacao = "Ajuste manual de estoque"): Promise<number | null> {
   const recentes = [...base.remessas].sort((a, b) => b.id - a.id);
   if (!recentes.length) return null;
   const semestre = rotulo(doIndice(base.foco));
@@ -20,7 +20,7 @@ async function remessaParaAjuste(tx: Tx, base: Base): Promise<number | null> {
     .insert(remessas)
     .values({
       semestre, dataRecebimento: base.hoje,
-      valorUnitarioCentavos: recentes[0].valorUnitarioCentavos, observacao: "Ajuste manual de estoque",
+      valorUnitarioCentavos: recentes[0].valorUnitarioCentavos, observacao,
     })
     .returning({ id: remessas.id });
   return nova.id;

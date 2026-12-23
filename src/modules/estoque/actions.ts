@@ -4,17 +4,27 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { exigirAdmin } from "@/modules/auth/sessao";
 import { ajustarEstoque } from "./ajuste";
+import { doarKits } from "./doacao";
 import { baixarKits } from "./kits";
 import { lerPeriodo, rotulo } from "./previsao";
 import { registrarRemessa } from "./remessas";
 
-// Só admin altera o estoque: ajustar quantidade, baixar kit e registrar remessa.
+// Só admin altera o estoque: ajustar quantidade, doar entre unidades, baixar kit e registrar remessa.
 
 export async function baixar(fd: FormData) {
   const u = await exigirAdmin();
   const ok = await baixarKits(getDb(), Number(fd.get("unidadeId")), Number(fd.get("quantidade")), String(fd.get("motivo") ?? ""), u.email);
   revalidatePath("/", "layout");
   redirect(`/estoque?baixa=${ok ? "ok" : "erro"}`);
+}
+
+export async function doar(fd: FormData) {
+  const u = await exigirAdmin();
+  const resultado = await doarKits(
+    getDb(), Number(fd.get("origem")), Number(fd.get("destino")), Number(fd.get("quantidade")), u.email,
+  );
+  revalidatePath("/", "layout");
+  redirect(`/estoque?doacao=${resultado}`);
 }
 
 export async function ajustar(fd: FormData) {

@@ -54,7 +54,7 @@ Convenções dos módulos:
 1. Remessa cria um kit rastreável por unidade.
 2. Não há reserva: o kit sai do estoque sozinho no dia do aniversário (calculado na hora).
 3. Tem kit quem já estava admitido e não tinha sido desligado na data; desligado antes vira sobra.
-4. A sobra de um semestre abate a compra do seguinte; uma unidade não cobre a falta de outra.
+4. A sobra de um semestre abate a compra do seguinte; uma unidade não cobre a falta de outra sozinha; o admin pode registrar uma doação entre unidades na tela Estoque.
 5. Quem some da resposta do RH **não** é tratado como desligado.
 6. Aniversário vem do RH só com dia e mês; o ano é guardado como `0000`.
 

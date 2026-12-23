@@ -5,7 +5,7 @@ import {
   carregarBase, doIndice, estoqueHoje, indiceDe, lerPeriodo, listarRemessas, listarUnidades, previsaoPorUnidade, rotulo,
   ultimasMovimentacoes,
 } from "@/modules/estoque";
-import { ajustar, baixar, novaRemessa } from "@/modules/estoque/actions";
+import { ajustar, baixar, doar, novaRemessa } from "@/modules/estoque/actions";
 import { brl, dataHora } from "@/shared/format";
 import { Aviso } from "@/shared/ui/aviso";
 import { Cartao } from "@/shared/ui/cartao";
@@ -14,9 +14,9 @@ import { Celula1, Tabela } from "@/shared/ui/tabela";
 
 export const dynamic = "force-dynamic";
 
-export default async function Estoque({ searchParams }: { searchParams: Promise<{ baixa?: string; ajuste?: string; sem?: string }> }) {
+export default async function Estoque({ searchParams }: { searchParams: Promise<{ baixa?: string; ajuste?: string; doacao?: string; sem?: string }> }) {
   const admin = ehAdmin(await exigirUsuario());
-  const { baixa, ajuste, sem } = await searchParams;
+  const { baixa, ajuste, doacao, sem } = await searchParams;
   const db = getDb();
   const [unidades, remessas, movimentacoes, base] = await Promise.all([
     listarUnidades(db), listarRemessas(db), ultimasMovimentacoes(db), carregarBase(db),
@@ -36,6 +36,10 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
       <Titulo sobre="Sobra e falta por unidade, remessas e movimentações">estoque</Titulo>
       {baixa === "ok" && <Aviso>Baixa registrada.</Aviso>}
       {baixa === "erro" && <Aviso tipo="erro">Baixa não registrada: não há essa quantidade de kits livres na unidade.</Aviso>}
+
+      {doacao === "ok" && <Aviso>Doação registrada.</Aviso>}
+      {doacao === "invalido" && <Aviso tipo="erro">Doação não registrada: escolha duas unidades diferentes e uma quantidade inteira.</Aviso>}
+      {doacao === "insuficiente" && <Aviso tipo="erro">Doação não registrada: a unidade de origem não tem essa quantidade de kits hoje.</Aviso>}
 
       {ajuste === "ok" && <Aviso>Quantidade atualizada.</Aviso>}
       {ajuste === "invalido" && <Aviso tipo="erro">Quantidade não alterada: informe um número inteiro a partir de zero.</Aviso>}
@@ -135,6 +139,30 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
             <button className="botao botao-foco">Registrar</button>
           </form>
         </details>
+
+        {admin && (
+          <details className="gaveta painel">
+            <summary>Doar kits para outra unidade</summary>
+            <form action={doar} className="flex flex-wrap items-end gap-3 border-t border-dashed border-linha p-4">
+              <label className="space-y-1"><span className="rotulo block">De</span>
+                <select name="origem" required defaultValue="" className="campo">
+                  <option value="" disabled>Unidade que doa</option>
+                  {unidades.map((u) => <option key={u.id} value={u.id}>{u.nome} ({hoje.get(u.id)?.quantidade ?? 0} hoje)</option>)}
+                </select>
+              </label>
+              <label className="space-y-1"><span className="rotulo block">Para</span>
+                <select name="destino" required defaultValue="" className="campo">
+                  <option value="" disabled>Unidade que recebe</option>
+                  {unidades.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
+                </select>
+              </label>
+              <label className="space-y-1"><span className="rotulo block">Quantidade</span>
+                <input name="quantidade" type="number" min={1} defaultValue={1} required className="campo w-24" />
+              </label>
+              <button className="botao botao-foco">Doar</button>
+            </form>
+          </details>
+        )}
 
         {admin && (
           <details className="gaveta painel">
