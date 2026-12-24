@@ -16,7 +16,7 @@ export default async function Sync() {
     <div className="cascata space-y-6">
       <Titulo sobre={`Fonte: ${lerConfigRh().provider}`}>sincronização com o RH</Titulo>
       <form action={sincronizarAgora}><button className="botao botao-foco">Sincronizar agora</button></form>
-      <Tabela cabecalho={["Início", "Status", "Novos", "Atualizados", "Desligados", "Obs./erro"]} vazio="Nenhuma sincronização ainda.">
+      <Tabela cabecalho={["Início", "Status", "Ativos", "Novos", "Desligados", "Obs./erro"]} vazio="Nenhuma sincronização ainda.">
         {sincronizacoes.map((l) => (
           <tr key={l.id}>
             <Celula1><span className="whitespace-nowrap text-xs">{dataHora(l.iniciadoEm)}</span></Celula1>
@@ -25,8 +25,8 @@ export default async function Sync() {
                 {l.status ?? "em andamento"}
               </span>
             </td>
+            <td className="font-semibold">{l.ativos}</td>
             <td>{l.criados}</td>
-            <td>{l.atualizados}</td>
             <td>{l.desligados}</td>
             <td className="text-xs text-grafite/80">{l.erro}</td>
           </tr>

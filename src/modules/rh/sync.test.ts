@@ -20,6 +20,12 @@ beforeEach(async () => {
 });
 
 describe("sincronizarRh", () => {
+  it("registra o total de ativos de cada sincronização", async () => {
+    await sincronizarRh(db, rh([c("1"), c("2")]));
+    await sincronizarRh(db, rh([c("1", { desligado: true }), c("2")]));
+    expect((await db.select().from(schema.syncLogs)).map((l) => l.ativos)).toEqual([2, 1]);
+  });
+
   it("não traz quem já chega desligado", async () => {
     const r = await sincronizarRh(db, rh([c("1"), c("8", { desligado: true, desligamento: "2026-03-01" })]));
     expect(r).toMatchObject({ criados: 1, desligados: 0 });

@@ -99,7 +99,8 @@ export const syncLogs = sqliteTable("sync_logs", {
   finalizadoEm: text("finalizado_em"),
   status: text("status", { enum: ["ok", "erro"] }),
   criados: integer("criados").default(0),
-  atualizados: integer("atualizados").default(0),
+  /** Total de ativos no site ao fim da sincronização (a coluna do banco mantém o nome antigo). */
+  ativos: integer("atualizados").default(0),
   desligados: integer("desligados").default(0),
   erro: text("erro"),
 });

@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import { colaboradores, syncLogs } from "@/db/schema";
 import { criarResolvedorDeUnidades, type UnidadeResolvida } from "./resolver-unidade";
@@ -92,9 +92,10 @@ export async function sincronizarRh(
     }
 
     r.unidadesDesconhecidas = [...desconhecidas];
+    const [{ ativos }] = await db.select({ ativos: count() }).from(colaboradores).where(eq(colaboradores.status, "ativo"));
     await db.update(syncLogs).set({
       finalizadoEm: new Date().toISOString(), status: "ok",
-      criados: r.criados, atualizados: r.atualizados, desligados: r.desligados,
+      criados: r.criados, ativos, desligados: r.desligados,
       erro: desconhecidas.size ? `Unidades não cadastradas: ${[...desconhecidas].join(", ")}` : null,
     }).where(eq(syncLogs.id, log.id));
     return r;
