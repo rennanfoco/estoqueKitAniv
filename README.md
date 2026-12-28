@@ -40,7 +40,7 @@ src/
   proxy.ts        barreira de login (sem cookie -> /login)
 drizzle/          migrations SQL
 scripts/          CLI operacional (seed, backup, sync, admin)
-vercel.json        região e cron diário do sync
+vercel.json        região e cron do sync (6h e 17h de Brasília)
 ```
 
 Convenções dos módulos:
