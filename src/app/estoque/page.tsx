@@ -112,33 +112,35 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
       </Secao>
 
       <div className="space-y-4">
-        <details className="gaveta painel">
-          <summary>Registrar nova remessa</summary>
-          <form action={novaRemessa} className="space-y-4 border-t border-dashed border-linha p-4">
-            <div className="flex flex-wrap gap-3">
-              <label className="space-y-1"><span className="rotulo block">Semestre</span>
-                <input name="semestre" placeholder="2027-S2" pattern="[0-9]{4}-[Ss][12]" title="Ex.: 2027-S2" required className="campo w-32" />
-              </label>
-              <label className="space-y-1"><span className="rotulo block">Recebimento</span>
-                <input name="data" type="date" required className="campo" />
-              </label>
-              <label className="space-y-1"><span className="rotulo block">Valor unitário</span>
-                <input name="valor" placeholder="48,90" className="campo w-32" />
-              </label>
-            </div>
-            <fieldset>
-              <legend className="rotulo mb-2">Quantidade por unidade</legend>
-              <div className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                {unidades.map((u) => (
-                  <label key={u.id} className="flex items-center justify-between gap-2 border-b border-dotted border-linha pb-1">{u.nome}
-                    <input name={`u_${u.id}`} type="number" min={0} defaultValue={0} className="campo w-20 text-right" />
-                  </label>
-                ))}
+        {admin && (
+          <details className="gaveta painel">
+            <summary>Registrar nova remessa</summary>
+            <form action={novaRemessa} className="space-y-4 border-t border-dashed border-linha p-4">
+              <div className="flex flex-wrap gap-3">
+                <label className="space-y-1"><span className="rotulo block">Semestre</span>
+                  <input name="semestre" placeholder="2027-S2" pattern="[0-9]{4}-[Ss][12]" title="Ex.: 2027-S2" required className="campo w-32" />
+                </label>
+                <label className="space-y-1"><span className="rotulo block">Recebimento</span>
+                  <input name="data" type="date" required className="campo" />
+                </label>
+                <label className="space-y-1"><span className="rotulo block">Valor unitário</span>
+                  <input name="valor" placeholder="48,90" className="campo w-32" />
+                </label>
               </div>
-            </fieldset>
-            <button className="botao botao-foco">Registrar</button>
-          </form>
-        </details>
+              <fieldset>
+                <legend className="rotulo mb-2">Quantidade por unidade</legend>
+                <div className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                  {unidades.map((u) => (
+                    <label key={u.id} className="flex items-center justify-between gap-2 border-b border-dotted border-linha pb-1">{u.nome}
+                      <input name={`u_${u.id}`} type="number" min={0} defaultValue={0} className="campo w-20 text-right" />
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <button className="botao botao-foco">Registrar</button>
+            </form>
+          </details>
+        )}
 
         {admin && (
           <details className="gaveta painel">
